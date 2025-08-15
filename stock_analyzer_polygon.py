@@ -310,60 +310,136 @@ def get_market_status() -> dict:
         return {'error': str(e)}
 
 
-# Example usage and testing
-if __name__ == "__main__":
-    # Example: Fetch AAPL data and calculate 20-day SMA
+def analyze_stock(ticker: str, period: str = "1mo", sma_window: int = 20) -> dict:
+    """
+    Complete stock analysis for a given ticker.
+    
+    Args:
+        ticker (str): Stock ticker symbol to analyze
+        period (str): Time period for historical data (default: '1mo')
+        sma_window (int): Window for SMA calculation (default: 20)
+    
+    Returns:
+        dict: Complete analysis results or error information
+    """
     try:
-        print("=== Polygon.io Stock Analyzer Demo ===")
-        print(f"API Key: {API_KEY[:8]}...{API_KEY[-4:]}")
-        print("=" * 60)
-
-        # Test with a popular stock
-        ticker = "AAPL"
-
-        # Get recent price
-        print(f"\n1. Getting recent price for {ticker}...")
-        quote = get_realtime_price(ticker)
-        if 'error' not in quote:
-            print(f"   Latest Close: ${quote['price']}")
-            print(f"   Open: ${quote['open']}")
-            print(f"   High: ${quote['high']}")
-            print(f"   Low: ${quote['low']}")
-            print(f"   Volume: {quote['volume']}")
-            print(f"   Date: {quote['date']}")
-        else:
-            print(f"   Error: {quote['error']}")
-
-        # Get stock info
-        print(f"\n2. Getting stock information for {ticker}...")
+        if not ticker or not isinstance(ticker, str):
+            raise ValueError("Ticker must be a non-empty string")
+        
+        ticker = ticker.upper().strip()
+        results = {'ticker': ticker, 'success': True}
+        
+        # Get stock information
         info = get_stock_info(ticker)
-        if 'error' not in info:
-            print(f"   Company: {info['name']}")
+        if 'error' in info:
+            results['success'] = False
+            results['error'] = f"Failed to get stock info: {info['error']}"
+            return results
+        results['info'] = info
+        
+        # Get recent price
+        quote = get_realtime_price(ticker)
+        if 'error' in quote:
+            results['success'] = False
+            results['error'] = f"Failed to get recent price: {quote['error']}"
+            return results
+        results['quote'] = quote
+        
+        # Get historical data
+        stock_data = fetch_stock_data(ticker, period=period)
+        results['data_points'] = len(stock_data)
+        results['date_range'] = {
+            'start': stock_data.index[0].strftime('%Y-%m-%d'),
+            'end': stock_data.index[-1].strftime('%Y-%m-%d')
+        }
+        
+        # Calculate SMA
+        sma = calculate_sma(stock_data, window=sma_window)
+        results['sma'] = {
+            'window': sma_window,
+            'values_calculated': len(sma.dropna()),
+            'latest_sma': float(sma.dropna().iloc[-1]) if len(sma.dropna()) > 0 else None
+        }
+        
+        # Recent data summary
+        recent_data = stock_data[['Close']].tail(5)
+        recent_data['SMA'] = sma.tail(5)
+        results['recent_data'] = recent_data.round(2).to_dict()
+        
+        return results
+        
+    except Exception as e:
+        return {
+            'ticker': ticker,
+            'success': False,
+            'error': str(e)
+        }
+
+
+# Interactive mode and testing
+if __name__ == "__main__":
+    print("=== Polygon.io Stock Analyzer ===")
+    print("Enter a stock ticker symbol to analyze (or 'quit' to exit)")
+    print("=" * 50)
+    
+    while True:
+        try:
+            # Get user input
+            user_input = input("\nEnter stock ticker: ").strip()
+            
+            if not user_input:
+                print("Please enter a valid ticker symbol.")
+                continue
+                
+            if user_input.lower() in ['quit', 'exit', 'q']:
+                print("Goodbye!")
+                break
+            
+            print(f"\nAnalyzing {user_input.upper()}...")
+            print("-" * 30)
+            
+            # Analyze the stock
+            results = analyze_stock(user_input)
+            
+            if not results['success']:
+                print(f"❌ Error: {results['error']}")
+                continue
+            
+            # Display results
+            print(f"✅ Analysis complete for {results['ticker']}")
+            
+            # Company info
+            info = results['info']
+            print(f"\n📊 Company Information:")
+            print(f"   Name: {info['name']}")
             print(f"   Market: {info['market']}")
             print(f"   Type: {info['type']}")
             print(f"   Currency: {info['currency']}")
-        else:
-            print(f"   Error: {info['error']}")
-
-        # Fetch historical data
-        print(f"\n3. Fetching 1 month of data for {ticker}...")
-        stock_data = fetch_stock_data(ticker, period="1mo")
-        print(f"   Data shape: {stock_data.shape}")
-        print(f"   Date range: {stock_data.index[0].date()} to {stock_data.index[-1].date()}")
-
-        # Calculate SMA
-        print(f"\n4. Calculating 20-day SMA...")
-        sma_20 = calculate_sma(stock_data, window=20)
-        print(f"   SMA values: {len(sma_20.dropna())} calculated")
-
-        # Show recent data
-        print(f"\n5. Recent data and SMA:")
-        recent_data = stock_data[['Close']].tail(5)
-        recent_data['SMA_20'] = sma_20.tail(5)
-        print(recent_data.round(2))
-
-        print(f"\n✓ Demo completed successfully!")
-
-    except Exception as e:
-        print(f"✗ Demo failed: {str(e)}")
-        print("This might be due to API rate limits or network issues.")
+            
+            # Current price
+            quote = results['quote']
+            print(f"\n💰 Latest Price ({quote['date']}):")
+            print(f"   Close: ${quote['price']}")
+            print(f"   Open: ${quote['open']}")
+            print(f"   High: ${quote['high']}")
+            print(f"   Low: ${quote['low']}")
+            print(f"   Volume: {quote['volume']:,}")
+            
+            # Historical data summary
+            print(f"\n📈 Historical Data:")
+            print(f"   Period: {results['date_range']['start']} to {results['date_range']['end']}")
+            print(f"   Data Points: {results['data_points']}")
+            
+            # SMA info
+            sma_info = results['sma']
+            if sma_info['latest_sma']:
+                print(f"\n📊 {sma_info['window']}-Day Moving Average:")
+                print(f"   Latest SMA: ${sma_info['latest_sma']:.2f}")
+                print(f"   Values calculated: {sma_info['values_calculated']}")
+            
+        except KeyboardInterrupt:
+            print("\n\nGoodbye!")
+            break
+        except Exception as e:
+            print(f"❌ Unexpected error: {str(e)}")
+            print("Please try again with a different ticker.")

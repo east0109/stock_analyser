@@ -39,20 +39,35 @@ This module uses Polygon.io API. You'll need to:
 
 ## Quick Start
 
-### Basic Usage
+### Interactive Mode (Recommended)
+
+Run the analyzer in interactive mode to analyze stocks with user input:
+
+```bash
+python3 stock_analyzer_polygon.py
+```
+
+This will start an interactive session where you can:
+- Enter any stock ticker symbol
+- Get complete analysis including company info, recent prices, and moving averages
+- Handle errors gracefully for invalid tickers
+- Type 'quit' to exit
+
+### Basic Usage (Import Mode)
 
 ```python
-from stock_analyzer_polygon import fetch_stock_data, calculate_sma
+from stock_analyzer_polygon import fetch_stock_data, calculate_sma, analyze_stock
 
-# Fetch 1 month of Apple stock data
-ticker = "AAPL"
-stock_data = fetch_stock_data(ticker, period="1mo")
+# Quick analysis of a stock
+results = analyze_stock("AAPL")
+if results['success']:
+    print(f"Company: {results['info']['name']}")
+    print(f"Latest Price: ${results['quote']['price']}")
+    print(f"20-day SMA: ${results['sma']['latest_sma']:.2f}")
 
-# Calculate 20-day Simple Moving Average
+# Manual data fetching
+stock_data = fetch_stock_data("AAPL", period="1mo")
 sma_20 = calculate_sma(stock_data, window=20)
-
-print(f"Latest closing price: ${stock_data['Close'].iloc[-1]:.2f}")
-print(f"20-day SMA: ${sma_20.iloc[-1]:.2f}")
 ```
 
 ### Get Recent Price Data
@@ -77,6 +92,29 @@ print(f"Type: {info['type']}")
 ```
 
 ## API Reference
+
+### `analyze_stock(ticker, period="1mo", sma_window=20)`
+
+Complete stock analysis for a given ticker (recommended function).
+
+**Parameters:**
+- `ticker` (str): Stock ticker symbol to analyze
+- `period` (str): Time period for historical data (default: '1mo')
+- `sma_window` (int): Window for SMA calculation (default: 20)
+
+**Returns:**
+- `dict`: Complete analysis results with success status and error handling
+
+**Example:**
+```python
+results = analyze_stock("TSLA", period="3mo", sma_window=50)
+if results['success']:
+    print(f"Analysis complete for {results['ticker']}")
+    print(f"Company: {results['info']['name']}")
+    print(f"Latest Price: ${results['quote']['price']}")
+else:
+    print(f"Error: {results['error']}")
+```
 
 ### `fetch_stock_data(ticker, period="1y")`
 
@@ -230,14 +268,22 @@ def analyze_stock(ticker, period="1mo"):
 data, sma_10, sma_20, sma_50 = analyze_stock("NVDA")
 ```
 
-## Running the Demo
+## Running the Analyzer
 
-The module includes built-in examples:
+### Interactive Mode
+
+Run the analyzer to interactively analyze stocks:
 
 ```bash
-# Run the main module demo
 python3 stock_analyzer_polygon.py
 ```
+
+**Features:**
+- Enter any stock ticker symbol (e.g., AAPL, MSFT, TSLA)
+- Comprehensive error handling for invalid tickers
+- Complete analysis including company info, prices, and technical indicators
+- Type 'quit', 'exit', or 'q' to exit
+- Graceful handling of network issues and API errors
 
 ## API Rate Limits
 
